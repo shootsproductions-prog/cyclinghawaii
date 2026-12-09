@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base href="/fit/">
+<script>
+  // Served at e.g. cyclinghawaii.com/fit (no trailing slash): load css/ and js/ from /fit/, not the site root.
+  if (!/\/$|\.html$/.test(location.pathname)) { const b = document.createElement('base'); b.href = location.pathname + '/'; document.head.appendChild(b); }
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Bike Fit · Cycling Hawaii</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">◎</span> Bike Fit <span class="by">Cycling Hawaii</span></div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="analyze" class="on">Analyze</button>
+    <button role="tab" data-tab="guide">Setup guide</button>
+    <button role="tab" data-tab="sessions">Sessions</button>
+  </nav>
+  <div class="private" title="Pose detection runs in this browser. Video and results stay on this device unless you download them.">● Private — runs on this device</div>
+</header>
+
+<main>
+<!-- ============ ANALYZE ============ -->
+<section id="tab-analyze" class="tab on">
+  <aside class="controls">
+    <fieldset>
+      <legend>1 · Source</legend>
+      <div class="seg" id="source">
+        <label><input type="radio" name="source" value="file" checked> Video file</label>
+        <label><input type="radio" name="source" value="live"> Live camera</label>
+        <label><input type="radio" name="source" value="demo"> Demo ride</label>
+      </div>
+
+      <div id="src-file" class="src">
+        <label class="file-drop" id="drop">
+          <input type="file" id="file" accept="video/*">
+          <span id="file-label">Choose or drop a GoPro / Pocket 3 clip</span>
+        </label>
+        <div class="row">
+          <label>From <input type="number" id="trim-start" min="0" step="0.5" value="0"> s</label>
+          <label>to <input type="number" id="trim-end" min="0" step="0.5" value="20"> s</label>
+        </div>
+        <label>Frames to analyse
+          <select id="sample-fps">
+            <option value="30">30 per second (faster)</option>
+            <option value="60" selected>60 per second (best for 60 fps clips)</option>
+            <option value="120">120 per second (slow-motion clips)</option>
+          </select>
+        </label>
+        <p class="hint">10–20 seconds of steady pedalling is plenty. The clip is read in this browser only.</p>
+      </div>
+
+      <div id="src-live" class="src" hidden>
+        <label>Camera <select id="camera"><option value="">Default camera</option></select></label>
+        <label>Start recording
+          <select id="hf-mode">
+            <option value="auto">Automatically when I start pedalling</option>
+            <option value="timer">After a countdown</option>
+            <option value="voice">When I say “start” (and “stop”)</option>
+          </select>
+        </label>
+        <div class="row">
+          <label>Countdown <input type="number" id="countdown" min="3" max="60" value="10"> s</label>
+          <label>Record <input type="number" id="rec-seconds" min="5" max="120" value="20"> s</label>
+        </div>
+        <div class="row">
+          <button id="cam-start" class="btn">Start camera</button>
+          <button id="cap-toggle" class="btn primary" disabled>Start recording</button>
+        </div>
+        <p class="hint">Remote: Space, Enter, arrow or Page keys (a Bluetooth page-turner works) start and stop recording.
+          GoPro: use <em>Webcam mode</em> over USB. Pocket 3: connect by USB-C and choose <em>Webcam</em>.</p>
+        <p class="hint" id="voice-state"></p>
+      </div>
+
+      <div id="src-demo" class="src" hidden>
+        <label>Simulated rider
+          <select id="demo-kind">
+            <option value="good">Road — well fitted</option>
+            <option value="low">Road — saddle 15 mm low</option>
+            <option value="reach">Road — reach too long</option>
+            <option value="front">Front view — knee wobble + hip rock</option>
+          </select>
+        </label>
+        <p class="hint">A computer-generated rider, so you can explore the results before filming.</p>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>2 · Fit</legend>
+      <div class="seg" id="view">
+        <label><input type="radio" name="view" value="side" checked> Side view</label>
+        <label><input type="radio" name="view" value="front"> Front view</label>
+      </div>
+      <label>Bike type
+        <select id="preset">
+          <option value="road">Road</option>
+          <option value="tt">TT / Triathlon</option>
+          <option value="mtb">MTB</option>
+        </select>
+      </label>
+      <label id="side-wrap">Leg nearest the camera
+        <select id="side">
+          <option value="auto">Detect automatically</option>
+          <option value="left">Left</option>
+          <option value="right">Right</option>
+        </select>
+      </label>
+    </fieldset>
+
+    <fieldset>
+      <legend>3 · Calibration <span class="tag" id="cal-tag">auto</span></legend>
+      <label>Crank length
+        <select id="crank">
+          <option>165</option><option>167.5</option><option>170</option><option selected>172.5</option><option>175</option><option>177.5</option>
+        </select> mm
+      </label>
+      <p class="hint">Used to turn the pedal circle into millimetres automatically. For better accuracy, measure something on the video:</p>
+      <div class="row">
+        <label>Known length <input type="number" id="cal-mm" value="622" min="10" step="1"> mm</label>
+        <button id="cal-measure" class="btn small">Click 2 points</button>
+      </div>
+      <p class="hint">Ideas: rim diameter 622 mm (700c) — click opposite rim edges; a tape or ruler stuck to the trainer; handlebar width (front view).</p>
+      <p class="hint" id="cal-state"></p>
+    </fieldset>
+
+    <details>
+      <summary>Advanced</summary>
+      <label>Pose model
+        <select id="model">
+          <option value="heavy" selected>Accurate (heavy) — best for video files</option>
+          <option value="full">Fast (full) — smoother for live camera</option>
+        </select>
+      </label>
+      <label>Front of knee ahead of joint centre <input type="number" id="knee-front" value="35" min="0" max="80"> mm</label>
+      <p class="hint">Knee-over-pedal is classically measured from the front of the knee; pose finds the joint centre.</p>
+    </details>
+
+    <button id="analyze" class="btn primary big">Analyze clip</button>
+    <div class="progress" id="progress" hidden><div></div><span></span></div>
+    <p class="status" id="status"></p>
+  </aside>
+
+  <div class="work">
+    <div class="stage" id="stage">
+      <div class="video-wrap" id="video-wrap">
+        <video id="video" playsinline muted></video>
+        <canvas id="overlay"></canvas>
+        <div class="hud" id="hud" hidden></div>
+        <div class="empty" id="empty">
+          <p><strong>Film yourself side-on on the trainer, then load the clip.</strong></p>
+          <p>Or try the demo ride to see what you'll get.</p>
+        </div>
+      </div>
+      <div class="player" id="player" hidden>
+        <button id="play" class="btn small">▶︎</button>
+        <button id="step-back" class="btn small" title="Previous frame">⟨</button>
+        <button id="step-fwd" class="btn small" title="Next frame">⟩</button>
+        <select id="speed"><option value="0.25">¼×</option><option value="0.5">½×</option><option value="1" selected>1×</option></select>
+        <button id="jump-bdc" class="btn small" title="Next bottom of stroke">Bottom</button>
+        <button id="jump-three" class="btn small" title="Next 3 o'clock">3 o'clock</button>
+        <canvas id="timeline"></canvas>
+        <span id="clock">0.0 s</span>
+      </div>
+    </div>
+
+    <section class="results" id="results" hidden>
+      <div class="summary" id="summary"></div>
+      <h2>Fit numbers</h2>
+      <div class="cards" id="cards"></div>
+      <h2>What to try</h2>
+      <ul class="suggestions" id="suggestions"></ul>
+      <div class="chart-head">
+        <h2>Through the pedal stroke</h2>
+        <label>Compare with <select id="compare-with"><option value="">—</option></select></label>
+      </div>
+      <div class="charts" id="charts"></div>
+      <div class="save">
+        <input id="sess-name" placeholder="Name this session, e.g. “Saddle +4 mm”">
+        <input id="sess-notes" placeholder="Notes (shoes, cleats, how it felt)">
+        <button id="save" class="btn primary">Save session</button>
+        <button id="dl-json" class="btn">Download JSON</button>
+        <button id="dl-pdf" class="btn">Report / PDF</button>
+      </div>
+      <p class="hint">Disclaimer: an estimate from video. Make changes in small steps, and listen to your body over the numbers.</p>
+    </section>
+  </div>
+</section>
+
+<!-- ============ SETUP GUIDE ============ -->
+<section id="tab-guide" class="tab guide">
+  <h1>Filming setup</h1>
+  <p class="lead">Ten minutes of setup makes the numbers trustworthy. Keep the camera in exactly the same place between sessions so before/after comparisons are fair — mark tripod feet with tape.</p>
+  <div class="guide-grid">
+    <div class="card">
+      <h3>Camera position — side view</h3>
+      <ul>
+        <li><b>Height:</b> lens level with your hip (about saddle height).</li>
+        <li><b>Square on:</b> lens pointing straight at the bottom bracket, perpendicular to the bike. Check the two wheel hubs sit level in the frame.</li>
+        <li><b>Distance:</b> 2–3 m away, so the whole bike and rider fill most of the frame without touching the edges.</li>
+        <li><b>Lens:</b> GoPro — use <em>Linear</em> (or Linear + Horizon Lock) lens, never SuperView/Wide: fisheye bends angles. Pocket 3 is fine as is.</li>
+        <li>Put the bike level on the trainer (use a front-wheel riser block).</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Camera position — front view</h3>
+      <ul>
+        <li>Straight in front of the bike, centred on the top tube, lens at knee-to-hip height.</li>
+        <li>2–3 m away. Both feet, knees and hips must stay in view.</li>
+        <li>Calibrate with handlebar width (e.g. 420 mm, centre to centre of the drops).</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Camera settings</h3>
+      <ul>
+        <li><b>60 fps or more</b> (120 fps is even better), 1080p or 2.7K is plenty.</li>
+        <li>Fast shutter / good light stops the feet blurring. Bright, even light from the camera side; avoid a bright window behind you.</li>
+        <li>If a clip won't play here (some 4K HEVC files), export it as 1080p H.264.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Rider</h3>
+      <ul>
+        <li>Fitted clothing that contrasts with the background — e.g. dark kit against a light wall. No baggy shorts.</li>
+        <li>Your normal shoes, cleats and riding position (hands on the hoods for road).</li>
+        <li>Optional: small round stickers on ankle bone, knee (side), hip (greater trochanter), shoulder, elbow and wrist. They don't change the maths but make the overlay easy to check by eye.</li>
+        <li>Warm up 5–10 minutes, then film at a steady, moderate effort around your normal cadence.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Calibration</h3>
+      <ul>
+        <li>Automatic: the app uses your crank length and the size of the pedal circle — fine for most changes.</li>
+        <li>Better: pause the video, press <em>Click 2 points</em>, click two ends of something you know the size of (700c rim = 622 mm across the rim edges, or a ruler taped to the trainer at the bike's centre line), and enter the length.</li>
+        <li>Calibrate again if the camera moves.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Solo on the bike</h3>
+      <ul>
+        <li><b>Live camera:</b> connect the GoPro (Webcam mode) or Pocket 3 (USB-C → Webcam) to the computer.</li>
+        <li>Choose how recording starts: automatically when you begin pedalling, after a countdown, or by saying “start”.</li>
+        <li>A Bluetooth page-turner or keyboard space bar also starts/stops recording.</li>
+        <li>The app speaks the main result when it's done, so you don't need to get off.</li>
+        <li><b>Or simply</b> record on the camera, then load the file here afterwards.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="card ranges">
+    <h3>The ranges used</h3>
+    <div id="ranges-table"></div>
+    <p class="hint">Typical starting ranges from common fitting practice. Flexibility, injuries and comfort matter more than any single number.</p>
+  </div>
+</section>
+
+<!-- ============ SESSIONS ============ -->
+<section id="tab-sessions" class="tab">
+  <div class="sessions-head">
+    <h1>Saved sessions</h1>
+    <div>
+      <label class="btn"><input type="file" id="import" accept="application/json" hidden> Import JSON</label>
+      <button class="btn primary" id="compare" disabled>Compare selected</button>
+    </div>
+  </div>
+  <p class="hint">Stored in this browser only. Tick two sessions to compare before and after a change.</p>
+  <div id="session-list"></div>
+  <div id="compare-out"></div>
+</section>
+</main>
+
+<div id="report" aria-hidden="true"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
