@@ -149,3 +149,7 @@ td.green { color: var(--green); font-weight: 600; } td.amber { color: var(--ambe
   #report table { font-size: 11px; }
   #report section { break-inside: avoid; margin-bottom: 12px; }
 }
+
+.convert { border: 1px solid #f0c36d; background: #fffaf0; border-radius: 8px; padding: 10px 12px; margin-top: 8px; font-size: 14px; }
+.convert p { margin: 4px 0; }
+.convert code { font-size: 11px; word-break: break-all; background: #f3f0e8; padding: 1px 3px; border-radius: 3px; }

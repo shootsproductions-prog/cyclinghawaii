@@ -72,24 +72,89 @@ fileInput.addEventListener('change', () => fileInput.files[0] && loadFile(fileIn
 ['dragleave', 'drop'].forEach((e) => drop.addEventListener(e, () => drop.classList.remove('over')));
 drop.addEventListener('drop', (ev) => { ev.preventDefault(); const f = ev.dataTransfer.files[0]; if (f) loadFile(f); });
 
-function loadFile(f) {
+function loadFile(f, { converted = false } = {}) {
   state.fileName = f.name;
+  state.sourceFile = converted ? state.sourceFile : f;
   $('#file-label').textContent = f.name;
+  if (!converted) $('#convert-box').hidden = true;
   video.srcObject = null;
   video.src = URL.createObjectURL(f);
   state.frames = []; state.valid = []; state.result = null; state.loadedSession = null;
   $('#results').hidden = true;
   video.addEventListener('loadedmetadata', () => {
+    if (!video.videoWidth) return offerConvert('— this browser can read the file but not its video (often HEVC/H.265).');
     setStageSize(video.videoWidth, video.videoHeight);
     $('#trim-start').value = 0;
     $('#trim-end').value = Math.min(20, Math.floor(video.duration * 10) / 10);
     $('#trim-end').max = video.duration;
     $('#empty').hidden = true; $('#player').hidden = false;
     video.currentTime = 0.01;
-    status(`${video.videoWidth}×${video.videoHeight}, ${video.duration.toFixed(1)} s. Pick a stretch of steady pedalling and press Analyze.`);
+    status(`${converted ? 'Converted. ' : ''}${video.videoWidth}×${video.videoHeight}, ${video.duration.toFixed(1)} s. Pick a stretch of steady pedalling and press Analyze.`);
   }, { once: true });
-  video.onerror = () => status('This browser can\'t play that file. Export it as 1080p H.264 (MP4) and try again.', true);
+  video.onerror = () => offerConvert('— this browser can\'t play this file.');
 }
+
+// ---------- FFmpeg conversion for clips the browser can't play ----------
+let converting = false;
+async function offerConvert(why) {
+  const f = state.sourceFile;
+  if (!f) return status('Choose a video file first.', true);
+  $('#convert-box').hidden = false;
+  $('#convert-why').textContent = why || '';
+  status('This clip needs converting before it can be analysed — see below the file box.', true);
+  $('#convert-box').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  $('#convert-info').textContent = 'Reading the file…';
+  try {
+    const conv = await import('./convert.js');
+    const info = await conv.probe(f, { onStatus: (m) => { $('#convert-info').textContent = m; } });
+    state.convInfo = info;
+    const bits = [];
+    if (info.codec) bits.push(info.codec.toUpperCase());
+    if (info.width) bits.push(`${info.width}×${info.height}`);
+    if (info.fps) bits.push(`${info.fps} fps`);
+    if (info.duration) bits.push(`${info.duration.toFixed(1)} s long`);
+    $('#convert-info').textContent = (bits.length ? bits.join(', ') + '. ' : '') +
+      'Pick a stretch of steady pedalling (up to 60 s) to convert.';
+    if (info.duration) {
+      $('#conv-start').max = Math.max(0, Math.floor(info.duration - 5));
+      $('#conv-len').value = Math.min(30, Math.floor(info.duration));
+    }
+  } catch (e) {
+    $('#convert-info').textContent = `Couldn't read the file: ${e.message}`;
+  }
+}
+$('#convert-open').addEventListener('click', (e) => { e.preventDefault(); offerConvert(''); });
+$('#convert-go').addEventListener('click', async () => {
+  if (converting) return;
+  const f = state.sourceFile;
+  if (!f) return;
+  const info = state.convInfo || {};
+  let start = Math.max(0, +$('#conv-start').value || 0);
+  let length = Math.min(60, Math.max(3, +$('#conv-len').value || 30));
+  if (info.duration) { start = Math.min(start, Math.max(0, info.duration - 3)); length = Math.min(length, info.duration - start); }
+  const conv = await import('./convert.js');
+  converting = true;
+  $('#convert-go').disabled = true; $('#convert-stop').hidden = false;
+  const bar = $('#conv-progress'); bar.hidden = false;
+  const t0 = performance.now();
+  const setBar = (p) => {
+    const left = p > 0.03 ? ((performance.now() - t0) / p) * (1 - p) / 1000 : null;
+    bar.firstElementChild.style.width = `${Math.round(p * 100)}%`;
+    bar.lastElementChild.textContent = `${Math.round(p * 100)}%${left ? ` · ~${Math.ceil(left / 60) > 1 ? Math.ceil(left / 60) + ' min' : Math.ceil(left) + ' s'} left` : ''}`;
+  };
+  setBar(0);
+  try {
+    const out = await conv.convert(f, { start, length, onProgress: setBar, onStatus: (m) => status(m) });
+    $('#convert-box').hidden = true;
+    loadFile(out, { converted: true });
+  } catch (e) {
+    status(e.message === 'called FFmpeg.terminate()' ? 'Conversion stopped.' : `Conversion failed: ${e.message}`, e.message !== 'called FFmpeg.terminate()');
+  } finally {
+    converting = false;
+    $('#convert-go').disabled = false; $('#convert-stop').hidden = true; bar.hidden = true;
+  }
+});
+$('#convert-stop').addEventListener('click', async () => { (await import('./convert.js')).cancel(); });
 
 function setStageSize(w, h) {
   state.width = w; state.height = h;

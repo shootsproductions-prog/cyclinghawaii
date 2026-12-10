@@ -51,7 +51,23 @@
             <option value="120">120 per second (slow-motion clips)</option>
           </select>
         </label>
-        <p class="hint">10–20 seconds of steady pedalling is plenty. The clip is read in this browser only.</p>
+        <p class="hint">10–20 seconds of steady pedalling is plenty. The clip is read in this browser only.
+          <a href="#" id="convert-open">Clip won't play? Convert it</a></p>
+        <div class="convert" id="convert-box" hidden>
+          <p><b>Convert this clip here</b> <span id="convert-why"></span></p>
+          <p class="hint" id="convert-info"></p>
+          <div class="row">
+            <label>From <input type="number" id="conv-start" min="0" step="1" value="0"> s</label>
+            <label>length <input type="number" id="conv-len" min="5" max="60" step="5" value="30"> s</label>
+          </div>
+          <div class="row">
+            <button id="convert-go" class="btn primary">Convert</button>
+            <button id="convert-stop" class="btn" hidden>Stop</button>
+          </div>
+          <div class="progress" id="conv-progress" hidden><div></div><span></span></div>
+          <p class="hint">Runs on this computer with FFmpeg — nothing is uploaded. It makes a 720p copy at the original frame rate (plenty for pose detection). Faster on a Mac:
+            <code>ffmpeg -ss 0 -t 30 -i CLIP.MP4 -vf scale=-2:1080 -c:v libx264 -an ride.mp4</code></p>
+        </div>
       </div>
 
       <div id="src-live" class="src" hidden>
