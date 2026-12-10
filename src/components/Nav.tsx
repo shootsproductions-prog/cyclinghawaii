@@ -13,6 +13,8 @@ const links: { href: string; label: string }[] = [
   { href: "/rides", label: "Rides" },
   { href: "/log", label: "Dispatch" },
   { href: "/events", label: "Events" },
+  // Static browser-only app in public/fit (plain <a>, full page load — not a Next route).
+  { href: "/fit", label: "Bike Fit" },
   { href: "/about", label: "About" },
 ];
 
