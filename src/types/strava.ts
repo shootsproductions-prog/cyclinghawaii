@@ -31,6 +31,7 @@ export interface StravaActivity {
   suffer_score?: number;
   gear_id?: string;
   start_latlng?: [number, number] | null; // [lat, lng]
+  end_latlng?: [number, number] | null;
   map: {
     id: string;
     summary_polyline: string;

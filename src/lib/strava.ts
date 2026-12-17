@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { put, list } from "@vercel/blob";
 import { getWeatherForRide } from "./weather";
+import { decodePolyline, publicActivities } from "./privacy";
 import {
   StravaTokenResponse,
   StravaActivity,
@@ -480,37 +481,6 @@ function formatSegments(
   }));
 }
 
-function decodePolyline(encoded: string): [number, number][] {
-  const points: [number, number][] = [];
-  let index = 0;
-  let lat = 0;
-  let lng = 0;
-
-  while (index < encoded.length) {
-    let shift = 0;
-    let result = 0;
-    let byte: number;
-    do {
-      byte = encoded.charCodeAt(index++) - 63;
-      result |= (byte & 0x1f) << shift;
-      shift += 5;
-    } while (byte >= 0x20);
-    lat += result & 1 ? ~(result >> 1) : result >> 1;
-
-    shift = 0;
-    result = 0;
-    do {
-      byte = encoded.charCodeAt(index++) - 63;
-      result |= (byte & 0x1f) << shift;
-      shift += 5;
-    } while (byte >= 0x20);
-    lng += result & 1 ? ~(result >> 1) : result >> 1;
-
-    points.push([lat / 1e5, lng / 1e5]);
-  }
-  return points;
-}
-
 export function buildMapSvg(
   polyline: string,
   width: number,
@@ -775,7 +745,11 @@ export async function getStravaData(): Promise<StravaData> {
       getAthleteStats(token, process.env.STRAVA_ATHLETE_ID!),
     ]);
 
-    const allRides = formatActivities(activities);
+    // Everything returned below is public, so it is built from this copy.
+    // `activities` still has exact coordinates: use it for lookups only.
+    const safeActivities = publicActivities(activities);
+
+    const allRides = formatActivities(safeActivities);
     if (allRides.length === 0) return getFallbackData();
 
     const stats = formatStats(athleteStats);
@@ -859,7 +833,7 @@ export async function getStravaData(): Promise<StravaData> {
       statsSummary,
       monthlyStats,
       bike,
-      rawActivities: activities,
+      rawActivities: safeActivities,
     };
 
     // Cache the successful snapshot so we have something real to serve
