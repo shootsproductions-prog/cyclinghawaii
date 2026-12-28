@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getStravaData } from "@/lib/strava";
-import { generateBlogEntries } from "@/lib/blog";
+import { getBlogEntries } from "@/lib/blog";
 import { getChallenge } from "@/lib/challenge";
 import { finalizeMonthlyBadge, loadBadges } from "@/lib/badges";
 import { awardBonusBadges } from "@/lib/bonus-badges";
@@ -28,9 +28,9 @@ export const revalidate = 900;
 export default async function Rides() {
   const { featured, rides, stats, statsSummary, monthlyStats, bike, rawActivities } =
     await getStravaData();
-  // generateBlogEntries still scans the recent rides for new content
+  // getBlogEntries still scans the recent rides for new content
   const [blogEntries, challenge] = await Promise.all([
-    generateBlogEntries(featured, rides),
+    getBlogEntries(featured, rides),
     getChallenge(monthlyStats),
   ]);
   // Award the badge if the current challenge has been completed.

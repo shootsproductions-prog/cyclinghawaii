@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getStravaData } from "@/lib/strava";
-import { generateBlogEntries } from "@/lib/blog";
+import { getBlogEntries } from "@/lib/blog";
 import LogFiles from "@/components/LogFiles";
 
 export const metadata: Metadata = {
@@ -13,7 +13,7 @@ export const revalidate = 3600;
 
 export default async function LogArchivePage() {
   const { featured, rides } = await getStravaData();
-  const allEntries = await generateBlogEntries(featured, rides);
+  const allEntries = await getBlogEntries(featured, rides);
 
   return (
     <main className="pt-24 pb-20">

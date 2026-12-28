@@ -6,7 +6,7 @@ import {
   type IslandConditions,
 } from "@/lib/conditions";
 import { getStravaData } from "@/lib/strava";
-import { generateBlogEntries, type BlogEntry } from "@/lib/blog";
+import { getBlogEntries, type BlogEntry } from "@/lib/blog";
 import { getDispatch, type DispatchRoundup } from "@/lib/laura-dispatch";
 
 // Aloha Gravel · Nov 7 2026. The AlohaGravelHero section auto-hides once
@@ -42,7 +42,7 @@ export default async function Home() {
   let blogEntries: BlogEntry[] = [];
   if (stravaData?.featured) {
     try {
-      blogEntries = await generateBlogEntries(
+      blogEntries = await getBlogEntries(
         stravaData.featured,
         stravaData.rides
       );
@@ -51,12 +51,7 @@ export default async function Home() {
     }
   }
 
-  // Laura's Dispatch — bi-weekly editorial, cached in Vercel Blob and
-  // regenerated at most every ~14 days. Prompt now reads from the solo
-  // ride journal (BlogEntry[]) instead of club activity.
-  const roundup = blogEntries.length > 0
-    ? await getDispatch(blogEntries).catch(() => null)
-    : null;
+  const roundup = await getDispatch();
 
   const agEntries = blogEntries.filter(isAlohaGravelEntry);
 
@@ -499,7 +494,7 @@ function FeedCard({ entry }: { entry: BlogEntry }) {
         )}
 
         <div className="mt-4 pt-4 border-t border-border text-xs font-semibold uppercase tracking-wider text-strava inline-flex items-center gap-2">
-          Read Laura&apos;s roast
+          {entry.statsOnly ? "See the ride" : "Read Laura's roast"}
           <svg
             width="12"
             height="12"
